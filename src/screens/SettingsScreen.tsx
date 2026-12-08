@@ -88,6 +88,12 @@ import {
   SubscriptionStatusDetails,
 } from '../services/subscriptionService';
 import { SubscriptionModal } from '../components/SubscriptionModal';
+import {
+  CURRENCY_OPTIONS,
+  CurrencyCode,
+  getDefaultCurrency,
+  setDefaultCurrency,
+} from '../services/aiDecomposeService';
 
 const BIOMETRIC_KEY = '@ejournal_biometric_enabled';
 const CADENCE_SUNDAY_KEY = '@ejournal_cadence_sunday';
@@ -136,6 +142,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   // Safety Confirmation Modals
   const [showResetConfirmModal, setShowResetConfirmModal] = useState(false);
+
+  // Default Currency state
+  const [defaultCurrency, setDefaultCurrencyState] = useState<CurrencyCode>('NGN');
+
+  useEffect(() => {
+    getDefaultCurrency().then(setDefaultCurrencyState).catch(() => {});
+  }, []);
+
+  const handleSelectCurrency = async (code: CurrencyCode) => {
+    hapticFeedback.selection();
+    setDefaultCurrencyState(code);
+    await setDefaultCurrency(code);
+    showStatus(`Default currency updated to ${code}.`);
+  };
 
   useEffect(() => {
     getSubscriptionStatusDetails(cloudUser).then(setSubDetails);
@@ -589,6 +609,59 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     <View style={[styles.swatch, { backgroundColor: itemTheme.colors.secondary }]} />
                     <View style={[styles.swatch, { backgroundColor: itemTheme.colors.textDark }]} />
                   </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Default Currency Card */}
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.colors.cardBackground,
+              borderColor: theme.colors.cardBorder,
+            },
+          ]}
+        >
+          <View style={styles.cardHeader}>
+            <Globe size={18} color={theme.colors.primary} />
+            <Text style={[styles.cardTitle, { color: theme.colors.textDark, fontFamily: theme.typography.fontFamilySerif }]}>
+              Default Currency
+            </Text>
+          </View>
+          <Text style={[styles.cardDesc, { color: theme.colors.textMuted }]}>
+            Used automatically by AI Goal Coach for income, business, and savings goals:
+          </Text>
+
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {CURRENCY_OPTIONS.map((curr) => {
+              const isSelected = defaultCurrency === curr.code;
+              return (
+                <Pressable
+                  key={curr.code}
+                  onPress={() => handleSelectCurrency(curr.code)}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: 12,
+                    borderWidth: isSelected ? 2 : 1,
+                    backgroundColor: isSelected ? theme.colors.primaryLight : theme.colors.background,
+                    borderColor: isSelected ? theme.colors.primary : theme.colors.cardBorder,
+                    minWidth: '22%',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: '700',
+                      color: isSelected ? theme.colors.primary : theme.colors.textDark,
+                    }}
+                  >
+                    {curr.symbol} {curr.code}
+                  </Text>
                 </Pressable>
               );
             })}

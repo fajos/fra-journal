@@ -4,6 +4,37 @@ import { getServerUrl, getCloudToken } from './cloudSyncService';
 import { checkIsUserPro } from './subscriptionService';
 import { MONTH_NAMES, getWeeksForMonth } from '../storage/journalStorage';
 
+const CURRENCY_STORAGE_KEY = '@ejournal_default_currency';
+
+export const CURRENCY_OPTIONS = [
+  { code: 'NGN', symbol: '₦', name: 'Nigerian Naira' },
+  { code: 'USD', symbol: '$', name: 'US Dollar' },
+  { code: 'GBP', symbol: '£', name: 'British Pound' },
+  { code: 'EUR', symbol: '€', name: 'Euro' },
+  { code: 'CAD', symbol: 'C$', name: 'Canadian Dollar' },
+  { code: 'GHS', symbol: '₵', name: 'Ghanaian Cedi' },
+  { code: 'KES', symbol: 'KSh', name: 'Kenyan Shilling' },
+  { code: 'ZAR', symbol: 'R', name: 'South African Rand' },
+] as const;
+
+export type CurrencyCode = (typeof CURRENCY_OPTIONS)[number]['code'];
+
+export async function getDefaultCurrency(): Promise<CurrencyCode> {
+  try {
+    const saved = await AsyncStorage.getItem(CURRENCY_STORAGE_KEY);
+    if (saved && CURRENCY_OPTIONS.some((c) => c.code === saved)) {
+      return saved as CurrencyCode;
+    }
+  } catch {}
+  return 'NGN';
+}
+
+export async function setDefaultCurrency(code: CurrencyCode): Promise<void> {
+  try {
+    await AsyncStorage.setItem(CURRENCY_STORAGE_KEY, code);
+  } catch {}
+}
+
 export interface DecomposedWeek {
   topPriorities: string[];
   days: {
@@ -186,7 +217,8 @@ export function generateWeeklyPlansForMonth(
 export async function decomposeGoal(
   area: LifeArea,
   goalText: string,
-  year: number = new Date().getFullYear()
+  year: number = new Date().getFullYear(),
+  currency?: CurrencyCode
 ): Promise<DecomposedPlan> {
   // Pro Gating: Ensure only Pro users can run decomposition
   const isPro = await checkIsUserPro();
@@ -195,6 +227,7 @@ export async function decomposeGoal(
   }
 
   const cleanGoal = goalText.trim() || `Excel in ${area}`;
+  const resolvedCurrency = currency || (await getDefaultCurrency());
 
   // Try calling backend API where DEEPSEEK_API_KEY / OPENAI_API_KEY are configured in the environment
   try {
@@ -212,6 +245,7 @@ export async function decomposeGoal(
         area,
         goalText: cleanGoal,
         year,
+        currency: resolvedCurrency,
       }),
     });
 

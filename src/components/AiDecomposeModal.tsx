@@ -14,6 +14,9 @@ import { LifeArea } from '../types/journal';
 import {
   DecomposedPlan,
   decomposeGoal,
+  CURRENCY_OPTIONS,
+  CurrencyCode,
+  getDefaultCurrency,
 } from '../services/aiDecomposeService';
 import { hapticFeedback } from '../services/hapticsService';
 
@@ -40,12 +43,16 @@ export const AiDecomposeModal: React.FC<AiDecomposeModalProps> = ({
 }) => {
   const { theme } = useTheme();
   const [goalText, setGoalText] = useState(initialGoalText);
+  const [currency, setCurrency] = useState<CurrencyCode>('NGN');
   const [loading, setLoading] = useState(false);
   const [plan, setPlan] = useState<DecomposedPlan | null>(null);
 
   useEffect(() => {
     setGoalText(initialGoalText);
     setPlan(null);
+    if (visible) {
+      getDefaultCurrency().then(setCurrency).catch(() => {});
+    }
   }, [visible, initialGoalText]);
 
   const handleRun = async () => {
@@ -55,7 +62,7 @@ export const AiDecomposeModal: React.FC<AiDecomposeModalProps> = ({
     setPlan(null);
 
     try {
-      const res = await decomposeGoal(area, goalText, year);
+      const res = await decomposeGoal(area, goalText, year, currency);
       setPlan(res);
       hapticFeedback.success();
     } catch {
@@ -133,6 +140,47 @@ export const AiDecomposeModal: React.FC<AiDecomposeModalProps> = ({
                 },
               ]}
             />
+
+            {/* Currency Selector for Money-Related Goals */}
+            <Text style={[styles.label, { color: theme.colors.textDark, marginTop: 10 }]}>
+              Currency (for income, business &amp; savings goals)
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 6, paddingBottom: 4 }}
+            >
+              {CURRENCY_OPTIONS.map((c) => {
+                const selected = currency === c.code;
+                return (
+                  <Pressable
+                    key={c.code}
+                    onPress={() => {
+                      hapticFeedback.selection();
+                      setCurrency(c.code);
+                    }}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      backgroundColor: selected ? theme.colors.primary : theme.colors.background,
+                      borderColor: selected ? theme.colors.primary : theme.colors.cardBorder,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: '700',
+                        color: selected ? '#FFFFFF' : theme.colors.textDark,
+                      }}
+                    >
+                      {c.symbol} {c.code}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
 
             {/* AI Engine Status Badge */}
             <View
