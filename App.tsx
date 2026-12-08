@@ -40,12 +40,10 @@ import { checkForAppUpdates } from './src/services/updatesService';
 import { ShieldCheck, Lock } from 'lucide-react-native';
 
 // Screens
+import { TodayScreen } from './src/screens/TodayScreen';
 import { YearGoalsScreen } from './src/screens/YearGoalsScreen';
-import { GoalBreakdownScreen } from './src/screens/GoalBreakdownScreen';
-import { QuarterPlanScreen } from './src/screens/QuarterPlanScreen';
-import { MonthPlanScreen } from './src/screens/MonthPlanScreen';
-import { WeekPlanScreen } from './src/screens/WeekPlanScreen';
-import { MonthReviewScreen } from './src/screens/MonthReviewScreen';
+import { GoalWorkspaceScreen, WorkspaceSubTab } from './src/screens/GoalWorkspaceScreen';
+import { PlannerScreen, PlannerSubTab } from './src/screens/PlannerScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 
@@ -59,13 +57,16 @@ function AppContent() {
   const [locked, setLocked] = useState(false);
   const [biometricLabel, setBiometricLabel] = useState('Biometrics');
   const [state, setState] = useState<JournalState>(createInitialJournalState());
-  const [currentTab, setCurrentTab] = useState<TabKey>('goals');
+  const [currentTab, setCurrentTab] = useState<TabKey>('today');
+  const [goalWorkspaceOpen, setGoalWorkspaceOpen] = useState(false);
+  const [workspaceSubTab, setWorkspaceSubTab] = useState<WorkspaceSubTab>('breakdown');
+  const [plannerSubTab, setPlannerSubTab] = useState<PlannerSubTab>('week');
 
   // Unified Scope Hierarchy: Goal Area -> Quarter -> Month -> Week
   const [selectedArea, setSelectedArea] = useState<LifeArea>('Personal growth');
-  const [selectedQuarter, setSelectedQuarter] = useState<1 | 2 | 3 | 4>(1);
+  const [selectedQuarter, setSelectedQuarter] = useState<1 | 2 | 3 | 4>(() => (Math.floor(new Date().getMonth() / 3) + 1) as 1 | 2 | 3 | 4);
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
-  const [selectedWeek, setSelectedWeek] = useState<number>(1);
+  const [selectedWeek, setSelectedWeek] = useState<number>(() => Math.min(Math.ceil(new Date().getDate() / 7), 4));
 
   const saveTimeoutRef = useRef<any>(null);
   const { width } = useWindowDimensions();
@@ -164,7 +165,17 @@ function AppContent() {
 
   const handleTabChange = (tab: TabKey) => {
     hapticFeedback.light();
+    if (tab === 'goals') {
+      setGoalWorkspaceOpen(false);
+    }
     setCurrentTab(tab);
+  };
+
+  const openGoalWorkspace = (area: LifeArea, subTab: WorkspaceSubTab = 'breakdown') => {
+    setSelectedArea(area);
+    setWorkspaceSubTab(subTab);
+    setGoalWorkspaceOpen(true);
+    setCurrentTab('goals');
   };
 
   const handleSelectMonth = (m: number) => {
@@ -242,89 +253,73 @@ function AppContent() {
 
   const renderActiveScreen = () => {
     switch (currentTab) {
+      case 'today':
+        return (
+          <TodayScreen
+            state={state}
+            userName={cloudUser?.full_name}
+            onUpdateState={handleUpdateState}
+            onOpenGoal={(area, subTab) => openGoalWorkspace(area, subTab || 'breakdown')}
+            onNavigateToGoals={() => {
+              setGoalWorkspaceOpen(false);
+              setCurrentTab('goals');
+            }}
+            onNavigateToPlanner={(subTab) => {
+              if (subTab) setPlannerSubTab(subTab);
+              setCurrentTab('planner');
+            }}
+          />
+        );
       case 'goals':
+        if (goalWorkspaceOpen) {
+          return (
+            <GoalWorkspaceScreen
+              state={state}
+              onUpdateState={handleUpdateState}
+              selectedArea={selectedArea}
+              onSelectArea={setSelectedArea}
+              selectedQuarter={selectedQuarter}
+              onSelectQuarter={setSelectedQuarter}
+              selectedMonth={selectedMonth}
+              onSelectMonth={handleSelectMonth}
+              selectedWeek={selectedWeek}
+              onSelectWeek={setSelectedWeek}
+              subTab={workspaceSubTab}
+              onChangeSubTab={setWorkspaceSubTab}
+              onBackToGoals={() => setGoalWorkspaceOpen(false)}
+              onNavigateToReview={(area, m) => {
+                setSelectedArea(area);
+                handleSelectMonth(m);
+                setPlannerSubTab('review');
+                setCurrentTab('planner');
+              }}
+            />
+          );
+        }
         return (
           <YearGoalsScreen
             state={state}
             isPro={isPro}
             onUpdateState={handleUpdateState}
-            onNavigateToBreakdown={(area) => {
-              setSelectedArea(area);
-              setCurrentTab('breakdown');
-            }}
+            onNavigateToBreakdown={(area) => openGoalWorkspace(area, 'breakdown')}
             onNavigateToQuarter={(area, q) => {
-              setSelectedArea(area);
               setSelectedQuarter(q);
-              setCurrentTab('quarters');
+              openGoalWorkspace(area, 'quarters');
             }}
             onNavigateToMonth={(area, m) => {
-              setSelectedArea(area);
               handleSelectMonth(m);
-              setCurrentTab('months');
+              openGoalWorkspace(area, 'months');
             }}
             onNavigateToWeek={(area, m, w) => {
-              setSelectedArea(area);
               handleSelectMonth(m);
               setSelectedWeek(w);
-              setCurrentTab('week');
+              openGoalWorkspace(area, 'week');
             }}
           />
         );
-      case 'breakdown':
+      case 'planner':
         return (
-          <GoalBreakdownScreen
-            state={state}
-            onUpdateState={handleUpdateState}
-            selectedArea={selectedArea}
-            onSelectArea={setSelectedArea}
-            onNavigateToQuarter={(area, q) => {
-              setSelectedArea(area);
-              setSelectedQuarter(q);
-              setCurrentTab('quarters');
-            }}
-          />
-        );
-      case 'quarters':
-        return (
-          <QuarterPlanScreen
-            state={state}
-            onUpdateState={handleUpdateState}
-            selectedArea={selectedArea}
-            onSelectArea={setSelectedArea}
-            selectedQuarter={selectedQuarter}
-            onSelectQuarter={setSelectedQuarter}
-            onSelectMonth={(area, m) => {
-              setSelectedArea(area);
-              handleSelectMonth(m);
-              setCurrentTab('months');
-            }}
-          />
-        );
-      case 'months':
-        return (
-          <MonthPlanScreen
-            state={state}
-            onUpdateState={handleUpdateState}
-            selectedArea={selectedArea}
-            onSelectArea={setSelectedArea}
-            selectedMonth={selectedMonth}
-            onSelectMonth={handleSelectMonth}
-            onNavigateToWeek={(area, m, w) => {
-              setSelectedArea(area);
-              handleSelectMonth(m);
-              setSelectedWeek(w);
-              setCurrentTab('week');
-            }}
-            onNavigateToReview={(area, m) => {
-              setSelectedArea(area);
-              handleSelectMonth(m);
-              setCurrentTab('review');
-            }}
-          />
-        );
-      case 'week':
-        return (
-          <WeekPlanScreen
+          <PlannerScreen
             state={state}
             onUpdateState={handleUpdateState}
             selectedArea={selectedArea}
@@ -333,17 +328,8 @@ function AppContent() {
             onSelectMonth={handleSelectMonth}
             selectedWeek={selectedWeek}
             onSelectWeek={setSelectedWeek}
-          />
-        );
-      case 'review':
-        return (
-          <MonthReviewScreen
-            state={state}
-            onUpdateState={handleUpdateState}
-            selectedArea={selectedArea}
-            onSelectArea={setSelectedArea}
-            selectedMonth={selectedMonth}
-            onSelectMonth={handleSelectMonth}
+            subTab={plannerSubTab}
+            onChangeSubTab={setPlannerSubTab}
           />
         );
       case 'settings':

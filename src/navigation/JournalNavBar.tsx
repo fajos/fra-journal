@@ -1,18 +1,15 @@
 import React from 'react';
-import { View, StyleSheet, Pressable, ScrollView, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import { Text } from '../components/AppText';
 import { useTheme } from '../context/ThemeContext';
 import {
-  Sparkles,
-  Layers,
-  Compass,
+  Home,
+  Target,
   Calendar,
-  Clock,
-  RotateCcw,
   Settings,
 } from 'lucide-react-native';
 
-export type TabKey = 'goals' | 'breakdown' | 'quarters' | 'months' | 'week' | 'review' | 'settings';
+export type TabKey = 'today' | 'goals' | 'planner' | 'settings';
 
 interface JournalNavBarProps {
   currentTab: TabKey;
@@ -25,12 +22,9 @@ export const JournalNavBar: React.FC<JournalNavBarProps> = ({ currentTab, onSele
   const { theme } = useTheme();
 
   const tabs: { key: TabKey; label: string; icon: React.FC<{ size: number; color: string }> }[] = [
-    { key: 'goals', label: 'Year Goals', icon: Sparkles },
-    { key: 'breakdown', label: 'Breakdown', icon: Layers },
-    { key: 'quarters', label: 'Quarters', icon: Compass },
-    { key: 'months', label: 'Month Plan', icon: Calendar },
-    { key: 'week', label: 'Weekly', icon: Clock },
-    { key: 'review', label: 'Review', icon: RotateCcw },
+    { key: 'today', label: 'Today', icon: Home },
+    { key: 'goals', label: 'Goals', icon: Target },
+    { key: 'planner', label: 'Planner', icon: Calendar },
     { key: 'settings', label: 'Settings', icon: Settings },
   ];
 
@@ -45,11 +39,7 @@ export const JournalNavBar: React.FC<JournalNavBarProps> = ({ currentTab, onSele
         },
       ]}
     >
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={[styles.scrollContent, isDesktop && styles.scrollContentDesktop]}
-      >
+      <View style={[styles.tabRow, isDesktop && styles.tabRowDesktop]}>
         {tabs.map(({ key, label, icon: IconComponent }) => {
           const isActive = currentTab === key;
           const color = isActive ? theme.colors.primary : theme.colors.textMuted;
@@ -63,7 +53,7 @@ export const JournalNavBar: React.FC<JournalNavBarProps> = ({ currentTab, onSele
               ]}
               hitSlop={6}
             >
-              <IconComponent size={isDesktop ? 18 : 17} color={color} />
+              <IconComponent size={isDesktop ? 20 : 19} color={color} />
               <Text
                 style={[
                   styles.tabLabel,
@@ -84,7 +74,7 @@ export const JournalNavBar: React.FC<JournalNavBarProps> = ({ currentTab, onSele
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
     </View>
   );
 };
@@ -93,33 +83,33 @@ const styles = StyleSheet.create({
   container: {
     borderTopWidth: 1,
     paddingVertical: 6,
+    paddingHorizontal: 10,
   },
   containerDesktop: {
     paddingVertical: 8,
   },
-  scrollContent: {
+  tabRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    gap: 4,
-    minWidth: '100%',
-    justifyContent: 'space-around',
+    justifyContent: 'space-between',
+    gap: 6,
   },
-  scrollContentDesktop: {
+  tabRowDesktop: {
     justifyContent: 'center',
-    gap: 16,
+    gap: 20,
   },
   tabButton: {
+    flex: 1,
+    maxWidth: 120,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 5,
+    paddingVertical: 6,
     paddingHorizontal: 10,
-    borderRadius: 8,
+    borderRadius: 12,
     position: 'relative',
-    minWidth: 54,
   },
   tabLabel: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '500',
     marginTop: 3,
   },
@@ -129,7 +119,7 @@ const styles = StyleSheet.create({
   activeIndicator: {
     position: 'absolute',
     bottom: -4,
-    width: 14,
+    width: 18,
     height: 3,
     borderRadius: 1.5,
   },
